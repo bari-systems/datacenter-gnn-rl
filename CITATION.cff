@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Physics-Informed GNN and Reinforcement Learning for Thermal-Aware Energy Optimization in Tropical AI Datacenters"
+authors:
+  - family-names: Bari
+    given-names: Ayush
+date-released: 2026-04-25
+version: 1.0.0
+repository-code: https://github.com/bari-systems/datacenter-gnn-rl
+license: MIT
+abstract: >
+  A physics-informed simulation framework combining GATv2 Graph Attention Networks
+  with Proximal Policy Optimization (PPO) for thermal-aware workload and cooling
+  control in high-ambient AI datacenters. Calibrated to Navi Mumbai summer conditions
+  (38°C ambient, H100 SXM5 GPU cluster). Achieves 23% PUE reduction against static
+  baseline. COP model validated against LBNL FDD Chiller Plant 2018 dataset (DOE/Berkeley Lab).
+  Includes self-evaluation framework for real operator telemetry.
+keywords:
+  - datacenter
+  - energy optimization
+  - graph neural networks
+  - reinforcement learning
+  - thermal management
+  - PUE
+  - sustainable AI infrastructure
+  - high-ambient computing
+preferred-citation:
+  type: article
+  title: "Physics-Informed Graph Neural Networks and Reinforcement Learning for Thermal-Aware Energy Optimization in High-Ambient AI Datacenters"
+  authors:
+    - family-names: Bari
+      given-names: Ayush
+  year: 2026
+  url: https://arxiv.org/abs/PLACEHOLDER

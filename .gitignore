@@ -1,0 +1,81 @@
+# =============================================================================
+# GNN-RL Datacenter Energy Optimizer — .gitignore
+# =============================================================================
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+pip-wheel-metadata/
+
+# ── Virtual Environments ──────────────────────────────────────────────────────
+venv/
+env/
+.env
+.venv
+ENV/
+env.bak/
+venv.bak/
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ── Large Data Files (too large for GitHub; download separately) ──────────────
+# LBNL FDD Chiller Plant dataset (388 MB) — DOI: 10.6084/m9.figshare.22338244
+data/real_world/ChillerPlant.csv
+data/real_data/
+*.csv.gz
+
+# ── IDE / Editor ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+
+# ── PyTorch / ML ──────────────────────────────────────────────────────────────
+# Uncomment below if you do NOT want to push model weights (they are 5 MB total)
+# data/models/*.pt
+# data/models/*.zip
+
+# ── Logs / Temp ───────────────────────────────────────────────────────────────
+*.log
+*.tmp
+*.temp
+wandb/
+runs/
+lightning_logs/
+
+# ── Secrets / Config ──────────────────────────────────────────────────────────
+.env
+secrets.yaml
+credentials.json
+
+# ── LaTeX build artifacts ─────────────────────────────────────────────────────
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.out
+paper/*.toc

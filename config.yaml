@@ -1,0 +1,269 @@
+# ============================================================================
+# GNN + RL Datacenter Energy Optimization — Configuration
+# ============================================================================
+# All hyperparameters, physical constants, and paths in one place.
+# Fixed seeds ensure full reproducibility across runs.
+# ============================================================================
+
+# --- Reproducibility ---
+seed: 42
+
+# --- Datacenter Physical Layout ---
+# Recalibrated for Navi Mumbai high-density H100 SXM5 GPU cluster
+# Hardware: NVIDIA H100 SXM5 | 700W TDP | 8 GPUs/server | 4–6 servers/rack
+# Location: Navi Mumbai, India (Yotta Shakti Cloud reference architecture)
+# Ambient data: India Meteorological Department (IMD) public records
+datacenter:
+  num_racks: 4
+  servers_per_rack: 8
+  total_servers: 32  # 4 racks × 8 servers
+
+  # Thermal parameters (°C) — IMD Navi Mumbai summer peak
+  ambient_temp: 38.0          # Mumbai summer peak (April–June, IMD)
+  inlet_temp_target: 25.0     # Cold aisle target under degraded COP
+  max_safe_temp: 83.0         # H100 SXM5 thermal throttle onset (NVIDIA spec)
+  warning_temp: 78.0          # Pre-throttle warning threshold
+
+  # H100 SXM5 power parameters — per server = 1× H100 node (single GPU card)
+  # 8 GPUs per server @ 700W TDP = 5,600W; idle ~25% = 1,400W
+  # Rack power at full TDP: 8 servers × 5.6 kW = 44.8 kW (simulation)
+  # Real-world 60 kW/rack achieved with denser configs (10-11 servers/rack or
+  # higher-density OCP plates) — this simulator uses conservative 8-server/rack topology
+  server_idle_power: 1.4      # Idle power per H100 server node (kW)
+  server_max_power: 5.6       # Peak TDP per H100 server node (kW) — 8×700W
+  cooling_base_power: 20.0    # Base chilled-water CRAH power (kW)
+  cooling_max_power: 100.0    # Max cooling power (kW) — supports up to 80kW IT + overhead
+
+  # Thermal dynamics coefficients
+  # Calibration source: Moore et al. (2005) "Making Scheduling 'Cool'" USENIX ATC.
+  # Real measurement: 1,120 HP ProLiant DL360 G3 servers, hot-aisle/cold-aisle.
+  # +1.35 kW to a 10-server pod caused: local rise >1.0°C, adjacent-row rise >0.66°C.
+  # Measured cross-row:local coupling ratio = 0.66 (our model: 0.08/0.15 = 0.53 — within range).
+  # Paper also confirmed: 1°C rise in max inlet temperature → 10% increase in cooling cost.
+  thermal_conductivity: 0.15  # °C/kW — adjacent server heat transfer (Moore et al. 2005)
+  airflow_coupling: 0.08      # °C/kW — cross-rack airflow coupling (Moore et al. 2005)
+  cooling_efficiency: 0.7     # CRAH cooling effectiveness (nominal; COP-degraded in sim)
+  heat_generation_coeff: 0.12 # GPU utilization → heat generation coefficient
+
+  # Chiller operating parameters — Mumbai summer design point
+  chilled_water_supply_temp: 18.0  # Chilled water supply temperature (°C)
+  cop_reference_ambient: 25.0      # COP reference point ambient (°C)
+  cop_at_reference: 4.5            # Chiller COP at 25°C ambient (industry benchmark)
+  cop_at_design: 2.8               # Chiller COP at 38°C ambient / 18°C CHW supply
+
+  # H100 SXM5 thermal throttling curve (NVIDIA product documentation)
+  gpu_throttle_onset_temp: 83.0    # °C — throttle begins here
+  gpu_throttle_full_temp: 90.0     # °C — clock at 60% of base (40% loss)
+  gpu_shutdown_temp: 95.0          # °C — HBM thermal shutdown
+
+  # Water cooling parameters (for WUE)
+  water_base_usage: 2.0       # Base water usage (L/kWh)
+  water_cooling_factor: 0.5   # Additional water per cooling kW
+
+# --- Graph Construction ---
+graph:
+  node_features: 8            # CPU, memory, inlet_temp, outlet_temp, power, fan, workload, rack_pos
+  edge_types:
+    - physical_adjacency       # Same rack neighbors
+    - thermal_coupling          # Cross-rack airflow paths
+    - power_bus                 # Shared power distribution
+  edge_feature_dim: 2          # Distance weight, coupling coefficient
+
+# --- GNN Model (GATv2) ---
+gnn:
+  hidden_channels: 64
+  num_heads: 8
+  num_layers: 3
+  dropout: 0.2
+  output_channels: 3           # Δtemperature, power_pred, thermal_risk
+  use_residual: true
+  use_layer_norm: true
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  epochs: 50
+  batch_size: 32
+
+# --- Forecasting (Temporal GNN) ---
+forecasting:
+  window_size: 12              # 12 timesteps lookback (1 hour @ 5-min intervals)
+  forecast_horizon: 6          # Predict 6 steps ahead (30 min)
+  gru_hidden: 128
+  gru_layers: 2
+  learning_rate: 0.0005
+  epochs: 40
+  batch_size: 16
+
+# --- RL Environment ---
+environment:
+  timestep_minutes: 5          # Simulation timestep
+  episode_hours: 24            # One episode = 24 hours
+  steps_per_episode: 288       # 24h × 60min / 5min
+  
+  # Observation space
+  gnn_encoding_dim: 128        # Compressed graph representation
+  global_features: 6           # PUE, WUE, total_power, outside_temp, time_sin, time_cos
+  forecast_features: 12        # Forecast embedding
+  
+  # Action space (5 continuous actions, normalized to [-1, 1])
+  actions:
+    crah_setpoint_range: [-3.0, 3.0]      # °C adjustment
+    chiller_power_range: [0.2, 1.0]        # Fraction of max
+    migration_intensity: [0.0, 1.0]         # Workload migration aggressiveness
+    power_management: [0.0, 1.0]            # Server power state aggressiveness
+    fan_speed_multiplier: [0.5, 2.0]        # Fan speed scaling
+  
+  # Reward weights
+  reward:
+    energy_weight: 1.0          # α — minimize total power
+    thermal_penalty: 10.0       # β — penalize overheating
+    smoothness_weight: 0.1      # γ — penalize rapid action changes
+    renewable_bonus: 0.5        # δ — reward renewable usage
+    water_penalty: 0.3          # ε — penalize water usage (NEOM net-zero)
+
+# --- RL Agent (PPO) ---
+rl:
+  algorithm: PPO
+  policy: MlpPolicy
+  policy_kwargs:
+    net_arch: [256, 256, 128]
+  total_timesteps: 500000
+  learning_rate: 0.0003
+  clip_range: 0.2
+  n_steps: 2048
+  batch_size: 64
+  n_epochs: 10
+  gamma: 0.99
+  gae_lambda: 0.95
+  ent_coef: 0.01
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  eval_freq: 10000
+  n_eval_episodes: 5
+
+# --- Data Simulation ---
+simulation:
+  num_train_episodes: 100
+  num_val_episodes: 20
+  num_test_episodes: 20
+  workload_patterns:
+    - diurnal                   # Day/night cycle
+    - burst                     # Random spike loads
+    - gradual_ramp              # Slow increase
+    - steady                    # Constant load
+
+  # Diurnal cycle parameters
+  peak_hour: 14                 # Peak workload at 2 PM
+  min_utilization: 0.65         # GPU clusters run high sustained load (AI inference/training)
+  max_utilization: 0.97         # Near-saturation during peak AI workloads
+  noise_std: 0.04
+
+# --- Navi Mumbai Ambient Climate Profile (IMD Public Data) ---
+# Source: India Meteorological Department station data, Navi Mumbai / Panvel
+# Used for seasonal simulation and defensible assumption documentation
+mumbai_profile:
+  description: "IMD monthly ambient temperature profile — Navi Mumbai / Panvel station"
+  months:
+    Jan: {temp_c: 24.0, humidity_pct: 65}
+    Feb: {temp_c: 25.0, humidity_pct: 62}
+    Mar: {temp_c: 28.0, humidity_pct: 68}
+    Apr: {temp_c: 32.0, humidity_pct: 72}
+    May: {temp_c: 36.0, humidity_pct: 76}
+    Jun: {temp_c: 38.0, humidity_pct: 85}  # Summer peak + early monsoon
+    Jul: {temp_c: 31.0, humidity_pct: 92}  # Monsoon
+    Aug: {temp_c: 30.0, humidity_pct: 93}
+    Sep: {temp_c: 31.0, humidity_pct: 90}
+    Oct: {temp_c: 31.0, humidity_pct: 80}
+    Nov: {temp_c: 28.0, humidity_pct: 70}
+    Dec: {temp_c: 25.0, humidity_pct: 65}
+  annual_average_temp_c: 29.9
+  design_ambient_temp_c: 38.0  # 99th-percentile peak used for worst-case sizing
+
+# --- Mumbai Evaluation Scenario ---
+mumbai_eval:
+  scenario_name: "Navi Mumbai Summer Peak — H100 GPU Cluster"
+  ambient_temp_c: 38.0         # Sustained summer peak (April–June)
+  rack_power_density_kw: 44.8  # Simulation: 8 servers × 5.6 kW TDP per rack
+  # Note: Real-world 60 kW/rack density (Yotta Shakti spec) uses denser
+  # server configurations than this 4-rack × 8-server simulation topology.
+  # Simulation results are conservative lower bounds for the thermal stress.
+  chiller_cop: 2.8             # Degraded COP at 38°C ambient
+  electricity_cost_inr_per_kwh: 8.0   # ₹8/kWh (industrial tariff, MH state)
+  compute_price_inr_per_h100_hour: 15000.0  # ₹15,000/H100-hour — HIGH-END cloud pricing
+  # Note: Spot pricing is closer to ₹1,500-2,000/H100-hr. Use this figure
+  # only when citing premium reserved-instance or enterprise contract pricing.
+  deployment_gpus: 1000        # 1000-GPU deployment for revenue calculation
+  eval_episodes: 6
+  eval_seed: 99                # Different from train seed (42) to avoid seed overlap
+
+# --- Noisy Telemetry Stress-Test Mode ---
+# Simulates the observation corruption experienced by an RL agent in a real
+# production datacenter, where the agent sees instrument readings rather than
+# ground-truth physical state.
+#
+# Noise model sources:
+#   Temperature noise ±1.5°C std  → ASHRAE Class 1 thermocouple accuracy spec
+#   Power noise ±3% std           → IEC 61557-12 Class 1 power meter accuracy
+#   Sensor dropout 2%/step        → Field MTBF for industrial temperature sensors
+#   Sensor drift ±0.5°C/hr        → Slow calibration drift between maintenance cycles
+#
+# The TRUE physics state (self.server_temps) is never corrupted — only the
+# observation returned to the agent is. This models reality: the chiller and
+# servers behave according to true physics; the agent acts on noisy readings.
+noisy_telemetry:
+  enabled: false               # Set true for stress-test mode
+  temp_noise_std: 1.5          # °C Gaussian noise on temperature sensors
+  power_noise_pct: 0.03        # Fractional std on power readings (3%)
+  util_noise_std: 0.02         # Absolute std on utilization readings
+  dropout_probability: 0.02    # Probability of any sensor reading getting stuck per step
+  drift_rate_per_hour: 0.5     # °C/hour of slow temperature sensor drift
+  drift_max: 3.0               # °C maximum accumulated drift before reset
+  seed: 7                      # Independent RNG seed for noise (reproducible)
+
+
+# --- Dashboard ---
+dashboard:
+  title: "🏢 DataCenter Digital Twin — GNN+RL Energy Optimizer"
+  theme: dark
+  refresh_interval_ms: 500
+  graph_layout: spring          # spring, kamada_kawai, circular
+  temperature_colorscale: ["#3498db", "#2ecc71", "#f39c12", "#e74c3c"]  # Blue→Green→Orange→Red
+
+# --- Paths ---
+paths:
+  data_dir: data/
+  models_dir: data/models/
+  results_dir: results/
+  gnn_checkpoint: data/models/gnn_best.pt
+  forecaster_checkpoint: data/models/forecaster_best.pt
+  rl_checkpoint: data/models/rl_best.zip
+  training_log: results/training_log.csv
+
+# --- Carbon Estimation ---
+carbon:
+  grid_intensity: 0.5          # kg CO₂ per kWh (global average)
+  renewable_intensity: 0.02    # kg CO₂ per kWh (solar/wind)
+  renewable_availability:       # Fraction available by hour (simplified solar curve)
+    - 0.0   # 00:00
+    - 0.0   # 01:00
+    - 0.0   # 02:00
+    - 0.0   # 03:00
+    - 0.0   # 04:00
+    - 0.1   # 05:00
+    - 0.3   # 06:00
+    - 0.6   # 07:00
+    - 0.8   # 08:00
+    - 0.9   # 09:00
+    - 0.95  # 10:00
+    - 1.0   # 11:00
+    - 1.0   # 12:00
+    - 0.95  # 13:00
+    - 0.9   # 14:00
+    - 0.8   # 15:00
+    - 0.6   # 16:00
+    - 0.3   # 17:00
+    - 0.1   # 18:00
+    - 0.0   # 19:00
+    - 0.0   # 20:00
+    - 0.0   # 21:00
+    - 0.0   # 22:00
+    - 0.0   # 23:00

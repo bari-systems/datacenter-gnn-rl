@@ -1,0 +1,22 @@
+======================================================================
+DATACENTER AI SELF-EVALUATION REPORT
+======================================================================
+
+METRICS COMPARED
+----------------------------------------------------------------------
+Static PUE:         1.600
+PPO PUE:            1.300
+PUE Improvement:    18.8%
+
+Static Power:       168.3 kW
+PPO Power:          124.4 kW
+Power Saved:        43.9 kW
+
+Static Compute Loss: 0.44%
+PPO Compute Loss:    0.13%
+
+FINANCIAL IMPACT
+----------------------------------------------------------------------
+Hours Analyzed:     24.0
+Tariff Used:        Rs 8.0/kWh
+Savings Evaluated:  Rs 5,760.00

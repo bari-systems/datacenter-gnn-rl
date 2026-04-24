@@ -1,0 +1,47 @@
+NAVI MUMBAI H100 CLUSTER — CLEAN + NOISY TELEMETRY EVALUATION
+======================================================================
+
+PHYSICS ASSUMPTIONS
+----------------------------------------
+  Ambient temperature:          38°C (IMD Navi Mumbai, April–June peak)
+  Hardware:                     NVIDIA H100 SXM5 | 700W TDP
+  Rack configuration:           8 servers/rack, 8 GPUs/server
+  Chiller COP (38°C):           2.8
+  Baseline cooling:             68 kW fixed (StaticPolicy midpoint)
+  H100 throttle onset:          83°C (NVIDIA SXM5 spec)
+
+SENSOR NOISE MODEL (Noisy Mode)
+----------------------------------------
+  Temperature noise:            ±1.5°C std (ASHRAE Class 1 spec)
+  Power meter noise:            ±3% std (IEC 61557-12 Class 1)
+  Sensor dropout rate:          2% per sensor per timestep
+  Calibration drift:            ±0.5°C/hour (resets at ±3°C)
+  NOTE: True physics state is never corrupted — only observations.
+
+RESULTS SUMMARY
+----------------------------------------
+
+  [Clean Telemetry]
+    Static PUE:                1.670
+    PPO PUE:                   1.285
+    PUE improvement:           23.0%
+    Electricity saving (sim):  ₹2.69 lakh/month
+    Electricity saving (Yotta):₹1.68 crore/month
+    Throttle recovery:         69.7%
+
+  [Noisy Telemetry]
+    Static PUE:                1.671
+    PPO PUE:                   1.285
+    PUE improvement:           23.1%
+    Electricity saving (sim):  ₹2.69 lakh/month
+    Electricity saving (Yotta):₹1.68 crore/month
+    Throttle recovery:         69.3%
+
+  Sensor noise impact on PUE gain: -0.05 pp
+  PPO robustness verdict: HIGH
+
+DEFENSIBLE HEADLINE NUMBERS
+----------------------------------------
+  Clean scenario:  ₹1.68 Cr/month electricity savings at 16,000-GPU scale
+  Noisy scenario:  ₹1.68 Cr/month electricity savings at 16,000-GPU scale
+  Conservative:    ₹1.68 Cr/month

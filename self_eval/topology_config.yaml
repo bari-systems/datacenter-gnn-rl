@@ -1,0 +1,22 @@
+facility:
+  name: "Your Facility Name"
+  location: "City, Country"
+  ambient_temp_avg: 35.0  # Annual average ambient °C
+
+racks:
+  count: 4  # Number of racks
+  servers_per_rack: 8  # Servers per rack
+  gpu_per_server: 8  # GPUs per server
+  gpu_tdp_watts: 700  # Per GPU TDP in watts
+  cooling_type: "CRAC"  # CRAC, CRAH, or liquid
+
+telemetry_mapping:
+  timestamp_col: "timestamp"
+  server_id_col: "server_id"
+  inlet_temp_col: "inlet_temp_celsius"
+  outlet_temp_col: "outlet_temp_celsius"
+  power_draw_col: "power_kw"
+  cpu_util_col: "cpu_utilization_pct"
+  # Optional columns - leave blank if not available
+  memory_util_col: "memory_utilization_pct"
+  fan_speed_col: "fan_speed_rpm"

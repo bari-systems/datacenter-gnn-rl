@@ -1,0 +1,6 @@
+# Data directory
+# Place downloaded datasets here:
+# - Google Cluster Trace 2019: instance_usage.csv
+# - Cold Source Control Dataset: cold_source_control.csv
+# 
+# Model checkpoints and generated data are stored in data/models/
