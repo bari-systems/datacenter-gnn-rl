@@ -7,11 +7,11 @@
 [![PyG](https://img.shields.io/badge/PyG-2.4%2B-3C2179?style=for-the-badge&logo=pyg&logoColor=white)](https://pyg.org)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
-[![arXiv](https://img.shields.io/badge/arXiv-preprint-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/PLACEHOLDER)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.19762938-blue?style=for-the-badge&logo=zenodo)](https://doi.org/10.5281/zenodo.19762938)
 
-**GNN-RL Digital Twin for thermal-aware workload scheduling in high-ambient AI data centres — with a self-evaluation framework that runs on your own telemetry without sharing data.**
+**GNN-RL Digital Twin for thermal-aware workload scheduling in tropical AI data centres — with a self-evaluation framework that runs on your own telemetry without sharing data.**
 
-> 📄 **Preprint:** [Physics-Informed GNN and RL for Thermal-Aware Energy Optimization in High-Ambient AI Datacenters](https://arxiv.org/abs/PLACEHOLDER) — *arXiv, April 2026*
+> 📄 **Preprint:** [Physics-Informed GNN and RL for Thermal-Aware Energy Optimization in Tropical AI Datacenters](https://doi.org/10.5281/zenodo.19762938) — *Zenodo, April 2026*
 
 ### 🏆 The Business Impact
 - **⚡ Reduce Power Overhead:** 23% power reduction compared to static baselines, unlocking stranded capacity.

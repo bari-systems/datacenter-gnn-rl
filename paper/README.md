@@ -7,7 +7,7 @@ for Thermal-Aware Energy Optimization in Tropical AI Datacenters
 
 **Author:** Ayush Bari
 
-**Preprint:** [arXiv PLACEHOLDER](https://arxiv.org/abs/PLACEHOLDER)
+**Preprint:** [Zenodo 19762938](https://doi.org/10.5281/zenodo.19762938)
 
 ---
 
