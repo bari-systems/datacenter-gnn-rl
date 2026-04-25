@@ -1,4 +1,4 @@
-\documentclass[10pt,twocolumn]{article}
+\documentclass[11pt]{article}
 
 % ── Packages ──────────────────────────────────────────────────────────────────
 \usepackage[utf8]{inputenc}
@@ -31,7 +31,7 @@
 \author{
   Ayush Bari \\
   Independent Researcher \\
-  \texttt{[contact email]} \\[6pt]
+  \texttt{ayushbari101@gmail.com} \\[6pt]
   \small April 2026
 }
 
@@ -225,8 +225,9 @@ materially.
 \section{System Architecture}
 \label{sec:arch}
 
-Figure~\ref{fig:arch} shows the end-to-end pipeline. We describe each
-component in turn.
+The system comprises three tightly integrated components:
+a GATv2 thermal propagation model, a Temporal GNN forecaster,
+and a PPO control agent. We describe each component in turn.
 
 \subsection{Graph Construction}
 \label{sec:graph}
@@ -574,23 +575,24 @@ ambient, each covering a full 24-hour episode (288 steps).
 Table~\ref{tab:main} reports mean episode metrics across 6 evaluation
 episodes under clean sensor readings.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{Performance comparison under clean telemetry.
   38\textdegree C ambient, H100 SXM5 cluster,
   6 episodes $\times$ 288 steps.}
 \label{tab:main}
 \renewcommand{\arraystretch}{1.2}
+\small
 \begin{tabular}{lccc}
 \toprule
 \textbf{Metric} & \textbf{Static} & \textbf{Rule-Based} & \textbf{PPO (ours)} \\
 \midrule
 PUE & 1.670 & 1.510 & \textbf{1.285} \\
-PUE improvement & — & 9.6\% & \textbf{23.0\%} \\
+PUE improvement & --- & 9.6\% & \textbf{23.0\%} \\
 Avg. facility power (kW) & 202.6 & 183.0 & \textbf{156.6} \\
-Power reduction (kW) & — & 19.6 & \textbf{46.0} \\
+Power reduction (kW) & --- & 19.6 & \textbf{46.0} \\
 Throttled racks (avg/step) & 0.65 & 0.48 & \textbf{0.42} \\
-Throttle reduction & — & 26\% & \textbf{35\%} \\
+Throttle reduction & --- & 26\% & \textbf{35\%} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -622,7 +624,7 @@ The true physics state is never corrupted---only the agent's observation
 is noisy. This models reality: the chiller and servers obey true physics;
 the agent acts on instrument readings.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{Robustness to ASHRAE Class 1 sensor noise.}
 \label{tab:noise}
@@ -652,7 +654,7 @@ Table~\ref{tab:scale} projects the 23\% facility power reduction to
 deployment-relevant scales. Figures are illustrative; real-world results
 depend on facility-specific thermal layout and cooling architecture.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{Indicative energy savings at scale (23\% improvement assumption,
   \rupee{}8/kWh industrial tariff).}
@@ -730,6 +732,7 @@ for that work.
 \url{https://github.com/bari-systems/datacenter-gnn-rl}
 
 % ── References ────────────────────────────────────────────────────────────────
+\clearpage
 \bibliographystyle{plain}
 
 \begin{thebibliography}{99}
