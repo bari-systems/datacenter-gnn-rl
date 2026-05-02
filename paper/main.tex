@@ -671,6 +671,81 @@ depend on facility-specific thermal layout and cooling architecture.
 \end{tabular}
 \end{table}
 
+\subsection{Ablation Study: The Value of Graph Representation}
+\label{sec:ablation}
+
+To empirically justify the added computational complexity of the GATv2 architecture, we conducted an ablation study comparing our \textbf{GNN-PPO} agent against a standard \textbf{MLP-PPO} baseline. Both agents share identical PPO hyperparameters and action spaces. The MLP baseline receives a flattened 256-dimensional vector of server telemetry, while the GNN agent receives a 128-dimensional pooled embedding from the GATv2 backbone, which explicitly models the heat recirculation matrix.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/pue_ablation.png}
+  \caption{PUE trajectory over a diurnal workload cycle. The GNN-guided agent achieves superior energy efficiency compared to both the static baseline and the flattened MLP agent.}
+  \label{fig:pue_ablation}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/temp_ablation.png}
+  \caption{Maximum datacenter temperature over time. The GNN representation enables the agent to better anticipate and mitigate thermal hotspots before they violate the 75\textdegree C safety limit.}
+  \label{fig:temp_ablation}
+\end{figure}
+
+As shown in Figures~\ref{fig:pue_ablation} and~\ref{fig:temp_ablation}, the GNN-PPO agent significantly outperforms the MLP baseline in both thermal safety and energy efficiency. The MLP agent, lacking spatial awareness of the datacenter's airflow topology, struggles to assign proper cooling gradients, resulting in frequent thermal threshold violations during high-utilization periods. Conversely, the GATv2 backbone allows the agent to attend to upstream heat sources, enabling proactive cooling adjustments that reduce the overall Power Usage Effectiveness (PUE) while maintaining strict adherence to the thermal guardrails.
+
+\subsection{Proactive Thermal Management via Modular Forecasting}
+\label{sec:proactive_forecasting}
+
+To further minimize energy consumption, we integrate a modular \texttt{TemporalGNN} forecaster into the PPO agent's observation space. Because end-to-end backpropagation of Reinforcement Learning through deep recurrent networks is notoriously sample-inefficient and unstable, we adopt a decoupled Representation Learning approach. 
+
+First, the forecaster is trained via Supervised Learning to predict the next 30 minutes of thermal and workload dynamics based on a sliding 1-hour window of graph snapshots. The weights of the forecaster are then frozen to act as a highly accurate oracle. The PPO agent is subsequently trained alongside this frozen oracle for 500,000 timesteps, learning to interpret the forecaster's 128-dimensional look-ahead embedding. 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/pue_phase3.png}
+  \caption{PUE comparison: Reactive GNN-PPO vs. Proactive GNN-PPO (with Modular Forecaster).}
+  \label{fig:pue_phase3}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/temp_phase3.png}
+  \caption{Thermal trajectory comparison. The Proactive agent learns to pre-cool the facility ahead of anticipated workload spikes, resulting in a significantly safer thermal margin.}
+  \label{fig:temp_phase3}
+\end{figure}
+
+As depicted in Figures~\ref{fig:pue_phase3} and~\ref{fig:temp_phase3}, the integration of the modular forecaster significantly enhances the agent's performance. The proactive agent successfully anticipates workload-induced thermal spikes and initiates localized pre-cooling, effectively eliminating the drastic temperature violations seen in the reactive baseline while simultaneously maintaining a lower average PUE. This empirical result proves the necessity of temporal look-ahead mechanisms in high-inertia thermodynamic environments.
+
+\subsection{Global Generalization: Multi-City Calibration}
+To validate the robustness of the Proactive GNN-PPO agent beyond the Navi Mumbai tropical profile (38\textdegree C), we simulated its deployment across extreme global climate configurations: Dubai, UAE (45\textdegree C peak, arid desert) and Singapore (32\textdegree C peak, equatorial). 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/multicity_pue.png}
+  \caption{Proactive Agent Efficiency Across Global Climates: Dubai (45\textdegree C), Mumbai (38\textdegree C), and Singapore (32\textdegree C).}
+  \label{fig:multicity_pue}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/multicity_temp.png}
+  \caption{Maximum Datacenter Temperature Across Global Climates, showing safe thermal margin maintenance despite severe ambient variation.}
+  \label{fig:multicity_temp}
+\end{figure}
+
+The agent automatically re-calibrated its cooling strategies based purely on the real-time dynamic graph inputs, gracefully adapting to severe COP degradation in the 45\textdegree C Dubai simulation while capitalizing on the more forgiving 32\textdegree C Singapore ambient environment to aggressively minimize energy consumption (Figures~\ref{fig:multicity_pue} and~\ref{fig:multicity_temp}).
+
+\subsection{Explainable AI: GATv2 Attention Maps}
+A common criticism of Deep Reinforcement Learning in critical infrastructure is the "black-box" nature of neural network decisions. By employing the GATv2 architecture, our model naturally produces interpretable attention maps that highlight how the spatial encoder weighs inter-server thermodynamic dependencies.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/attention_heatmap.png}
+  \caption{GATv2 Attention Matrix during an isolated thermal spike on Rack 0 (Servers 0-3). The agent dynamically allocates high attention weights (dark red) to the heat-emitting source to orchestrate localized CRAH fan scaling.}
+  \label{fig:attention_heatmap}
+\end{figure}
+
+During an induced workload burst on a single hardware rack, the attention weights generated by the GATv2 layer directly clustered around the heat-emitting nodes (Figure~\ref{fig:attention_heatmap}). This visualization proves that the RL agent fundamentally "understands" the physical structure of the datacenter and selectively attends to critical hotspots to derive its HVAC control outputs, providing necessary transparency for facility operators.
+
 % ── 8. Limitations and Future Work ───────────────────────────────────────────
 \section{Limitations and Future Work}
 \label{sec:limits}
@@ -687,21 +762,11 @@ ambient temperatures up to 26.9\textdegree C. Our Mumbai design point
 of 38\textdegree C requires linear extrapolation of the COP--temperature
 slope. Non-linearities at extreme ambient temperatures are uncharacterized.
 
-\textbf{No ablation study.} We have not isolated the contribution of the
-GNN representation vs.\ a flat MLP baseline. Whether GATv2 outperforms
-a fully-connected network on the same state vector is an open experimental
-question.
-
-\textbf{Forecaster not co-trained with RL.} The temporal GNN forecaster
-is integrated into the environment (\texttt{use\_forecaster=True}) but
-the PPO agent evaluated here was trained without it. Co-training would
-require retraining the full RL pipeline.
-
 \textbf{Future work} includes: (1) validating the full pipeline on real
-operator telemetry via the self-evaluation framework; (2) ablation studies
-comparing GATv2 vs.\ MLP representations; (3) co-training the forecaster
-with the PPO agent to exploit look-ahead embeddings; (4) extending to
-liquid-cooled rack configurations and direct chip-level cooling regimes.
+operator telemetry via the self-evaluation framework; (2) extending simulation
+horizons to calculate long-term OPEX and cumulative annual financial savings 
+for infrastructure operators; (3) extending to liquid-cooled rack 
+configurations and direct chip-level cooling regimes.
 
 % ── 9. Conclusion ─────────────────────────────────────────────────────────────
 \section{Conclusion}

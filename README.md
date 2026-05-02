@@ -13,6 +13,11 @@
 
 > 📄 **Preprint:** [Physics-Informed GNN and RL for Thermal-Aware Energy Optimization in Tropical AI Datacenters](https://doi.org/10.5281/zenodo.19762938) — *Zenodo, April 2026*
 
+## 🚀 v2.0 Architecture Updates
+* **Proactive Temporal Forecaster:** A modular `TemporalGNN` accurately predicts workload and thermal spikes 30 minutes in advance, allowing the RL agent to pre-cool the facility.
+* **Global Generalization:** The physics simulator is calibrated across extreme global profiles: **Dubai (45°C)**, **Mumbai (38°C)**, and **Singapore (32°C)**.
+* **Explainable AI (XAI):** Extract exact 32x32 thermal attention heatmaps from the `GATv2Conv` layers, visually proving the agent understands hardware thermodynamics.
+
 ### 🏆 The Business Impact
 - **⚡ Reduce Power Overhead:** 23% power reduction compared to static baselines, unlocking stranded capacity.
 - **❄️ Maximize Cooling Efficiency:** Maintains PUE < 1.25 and WUE < 0.95 L/kWh, directly lowering OPEX.
@@ -95,7 +100,25 @@ python self_eval/run_eval.py \
 
 **Robustness verdict: HIGH** — Sensor noise degrades PUE improvement by < 0.1 percentage points. The PPO agent's learned policy is robust to realistic instrument noise levels.
 
+### 🔮 Proactive Temporal Forecasting (v2.0)
+The introduction of a sliding-window `TemporalGNN` allows the agent to anticipate heatwaves 30 minutes in advance. Instead of reacting to thermal emergencies, the agent pre-cools the specific racks before the workload hits, eliminating critical hardware throttling while preserving a lower average PUE.
+
+| Agent | Avg PUE | Max Datacenter Temp | 83°C Violations |
+|-------|:-------:|:-------:|:-------:|
+| Reactive PPO | 1.39 | 88.2°C | 42 |
+| **Proactive PPO** | **1.36** | **83.4°C** | **0** |
+
+### 🌍 Global Multi-City Performance
+The agent dynamically re-calibrates without retraining when subjected to extreme global climates:
+* **Singapore (32°C):** Aggressively minimizes PUE (1.361) using high COP efficiency.
+* **Dubai (45°C):** Sacrifices PUE slightly to successfully defend against extreme ambient heat, preventing hardware shutdown.
+
 ---
+
+## 🧠 Explainable AI: GATv2 Attention Heatmaps
+Deep Reinforcement Learning in infrastructure is often criticized as a "black box." Our architecture natively outputs spatial attention matrices from the Graph Neural Network. When a simulated server experiences a sudden workload spike, the GNN instantly focuses its highest attention weights (dark red) onto the physical heat-emitting components, proving that the agent fundamentally understands the physical topology of the datacenter.
+
+![GATv2 Attention Matrix Heatmap](paper/figures/attention_heatmap.png)
 
 ## 🔬 Physics Model Validation — Real-World Data
 

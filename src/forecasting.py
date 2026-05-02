@@ -125,7 +125,8 @@ class TemporalGNN(nn.Module):
         self,
         x: torch.Tensor,
         edge_index: torch.Tensor,
-        edge_attr: Optional[torch.Tensor] = None
+        edge_attr: Optional[torch.Tensor] = None,
+        return_attention: bool = False
     ) -> torch.Tensor:
         """
         Encode a single graph snapshot to a fixed-size vector.
@@ -144,17 +145,29 @@ class TemporalGNN(nn.Module):
         
         h = self.spatial_input_proj(x)
         
+        self._attention_weights = []
+        
         # GATv2 Layer 1
-        h = h + self.spatial_conv1(h, edge_index, edge_attr=edge_attr)
+        if return_attention:
+            out1, attn1 = self.spatial_conv1(h, edge_index, edge_attr=edge_attr, return_attention_weights=True)
+            self._attention_weights.append(attn1)
+            h = h + out1
+        else:
+            h = h + self.spatial_conv1(h, edge_index, edge_attr=edge_attr)
         h = self.spatial_norm1(h)
         h = F.elu(h)
         
         # GATv2 Layer 2
-        h = h + self.spatial_conv2(h, edge_index, edge_attr=edge_attr)
+        if return_attention:
+            out2, attn2 = self.spatial_conv2(h, edge_index, edge_attr=edge_attr, return_attention_weights=True)
+            self._attention_weights.append(attn2)
+            h = h + out2
+        else:
+            h = h + self.spatial_conv2(h, edge_index, edge_attr=edge_attr)
         h = self.spatial_norm2(h)
         h = F.elu(h)
         
-        # Global mean pooling → graph-level vector
+        # Graph-level pooling (mean)→ graph-level vector
         graph_embed = h.mean(dim=0)  # [spatial_out_dim]
         
         return graph_embed
@@ -197,6 +210,18 @@ class TemporalGNN(nn.Module):
         predictions = predictions.view(self.forecast_horizon, self.node_features)
         
         return predictions
+
+    def get_attention_weights(self) -> List[Tuple[torch.Tensor, torch.Tensor]]:
+        """
+        Retrieve stored attention weights from the last forward pass of encode_graph.
+        
+        Returns:
+            List of (edge_index, attention_weights) tuples.
+        """
+        if not hasattr(self, '_attention_weights') or not self._attention_weights:
+            logger.warning("No attention weights stored. Run encode_graph with return_attention=True.")
+            return []
+        return self._attention_weights
     
     def predict_sequence(
         self,

@@ -182,14 +182,29 @@ class DatacenterRLAgent:
         value and policy networks.
     """
     
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(
+        self,
+        config: Dict[str, Any],
+        use_gnn: bool = False,
+        gnn_model = None,
+        use_forecaster: bool = False,
+        forecaster = None
+    ):
         """
         Initialize the RL agent.
         
         Args:
             config: Configuration dictionary from config.yaml.
+            use_gnn: Whether to use the GNN encoder.
+            gnn_model: Pre-trained GNN model (if use_gnn is True).
+            use_forecaster: Whether to use the TemporalGNN forecaster.
+            forecaster: Pre-trained TemporalGNN model.
         """
         self.config = config
+        self.use_gnn = use_gnn
+        self.gnn_model = gnn_model
+        self.use_forecaster = use_forecaster
+        self.forecaster = forecaster
         rl_cfg = config['rl']
         
         # Create training environment
@@ -238,7 +253,13 @@ class DatacenterRLAgent:
     def _make_env(self) -> DummyVecEnv:
         """Create a vectorized environment."""
         def _init():
-            env = DatacenterEnv(self.config)
+            env = DatacenterEnv(
+                self.config, 
+                use_gnn_encoder=self.use_gnn, 
+                gnn_encoder=self.gnn_model,
+                use_forecaster=self.use_forecaster,
+                forecaster=self.forecaster
+            )
             env = Monitor(env)
             return env
         
@@ -302,7 +323,13 @@ class DatacenterRLAgent:
         Returns:
             Averaged evaluation metrics.
         """
-        env = DatacenterEnv(self.config)
+        env = DatacenterEnv(
+            self.config,
+            use_gnn_encoder=self.use_gnn,
+            gnn_encoder=self.gnn_model,
+            use_forecaster=getattr(self, 'use_forecaster', False),
+            forecaster=getattr(self, 'forecaster', None)
+        )
         
         all_summaries = []
         
@@ -355,7 +382,11 @@ class DatacenterRLAgent:
         Returns:
             Dictionary mapping policy names to their metrics.
         """
-        env = DatacenterEnv(self.config)
+        env = DatacenterEnv(
+            self.config,
+            use_gnn_encoder=self.use_gnn,
+            gnn_encoder=self.gnn_model
+        )
         
         results = {}
         
@@ -436,7 +467,13 @@ class DatacenterRLAgent:
         Returns:
             Tuple of (step_metrics, step_actions) lists.
         """
-        env = DatacenterEnv(self.config)
+        env = DatacenterEnv(
+            self.config,
+            use_gnn_encoder=self.use_gnn,
+            gnn_encoder=self.gnn_model,
+            use_forecaster=getattr(self, 'use_forecaster', False),
+            forecaster=getattr(self, 'forecaster', None)
+        )
         obs, info = env.reset(options={'pattern': pattern})
         
         step_metrics = []
@@ -571,10 +608,10 @@ def train_full_pipeline(
     
     # --- Phase 4: Train RL Agent ---
     logger.info("\n" + "=" * 60)
-    logger.info("🤖 PHASE 4: Training PPO Reinforcement Learning Agent")
+    logger.info("🤖 PHASE 4: Training PPO Reinforcement Learning Agent (with GNN)")
     logger.info("=" * 60)
     
-    rl_agent = DatacenterRLAgent(config)
+    rl_agent = DatacenterRLAgent(config, use_gnn=True, gnn_model=gnn_model)
     rl_results = rl_agent.train()
     results['rl_results'] = rl_results
     

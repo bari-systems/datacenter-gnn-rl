@@ -282,7 +282,8 @@ class GNNEncoder(nn.Module):
         x: torch.Tensor,
         edge_index: torch.Tensor,
         edge_attr: Optional[torch.Tensor] = None,
-        batch: Optional[torch.Tensor] = None
+        batch: Optional[torch.Tensor] = None,
+        return_attention: bool = False
     ) -> torch.Tensor:
         """
         Encode graph to fixed-size vector.
@@ -301,13 +302,25 @@ class GNNEncoder(nn.Module):
         
         h = self.input_proj(x)
         
+        self._attention_weights = []
+        
         # Layer 1
-        h = h + self.conv1(h, edge_index, edge_attr=edge_attr)
+        if return_attention:
+            out1, attn1 = self.conv1(h, edge_index, edge_attr=edge_attr, return_attention_weights=True)
+            self._attention_weights.append(attn1)
+            h = h + out1
+        else:
+            h = h + self.conv1(h, edge_index, edge_attr=edge_attr)
         h = self.norm1(h)
         h = F.elu(h)
         
         # Layer 2
-        h = h + self.conv2(h, edge_index, edge_attr=edge_attr)
+        if return_attention:
+            out2, attn2 = self.conv2(h, edge_index, edge_attr=edge_attr, return_attention_weights=True)
+            self._attention_weights.append(attn2)
+            h = h + out2
+        else:
+            h = h + self.conv2(h, edge_index, edge_attr=edge_attr)
         h = self.norm2(h)
         h = F.elu(h)
         
@@ -321,6 +334,18 @@ class GNNEncoder(nn.Module):
         graph_embed = torch.cat([mean_pool, max_pool], dim=-1)
         
         return self.output_proj(graph_embed)
+
+    def get_attention_weights(self) -> List[Tuple[torch.Tensor, torch.Tensor]]:
+        """
+        Retrieve stored attention weights from the last forward pass.
+        
+        Returns:
+            List of (edge_index, attention_weights) tuples.
+        """
+        if not hasattr(self, '_attention_weights') or not self._attention_weights:
+            logger.warning("No attention weights stored. Run forward with return_attention=True.")
+            return []
+        return self._attention_weights
 
 
 # ============================================================================

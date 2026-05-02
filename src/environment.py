@@ -166,6 +166,7 @@ class DatacenterEnv(gym.Env):
         self.current_step = 0
         self.previous_action = np.zeros(5, dtype=np.float32)
         self.episode_metrics = []
+        self._embed_history = []
         self.workload_patterns = config['simulation']['workload_patterns']
         
         # Baseline metrics (computed during reset for comparison)
@@ -280,26 +281,28 @@ class DatacenterEnv(gym.Env):
         # Forecaster embedding (optional)
         forecast_embed = np.zeros(0, dtype=np.float32)
         if self.use_forecaster and self.forecaster is not None:
-            # Update sliding window with current graph snapshot
+            # Get current graph snapshot
             current_graph = self.graph_constructor.state_to_graph(state)
-            self._graph_history.append(current_graph)
-            # Keep only the last window_size snapshots
-            if len(self._graph_history) > self._window_size:
-                self._graph_history.pop(0)
             
-            # Only run forecaster when we have a full window
-            if len(self._graph_history) == self._window_size:
+            # Encode ONLY the newest graph and cache the embedding
+            with torch.no_grad():
+                device = next(self.forecaster.parameters()).device
+                current_graph = current_graph.to(device)
+                new_embed = self.forecaster.encode_graph(
+                    current_graph.x, current_graph.edge_index, current_graph.edge_attr
+                )
+            
+            self._embed_history.append(new_embed)
+            
+            # Keep only the last window_size embeddings
+            if len(self._embed_history) > self._window_size:
+                self._embed_history.pop(0)
+            
+            # Only run forecaster GRU when we have a full window
+            if len(self._embed_history) == self._window_size:
                 with torch.no_grad():
-                    # Forward through spatial encoder + GRU, extract last hidden state
-                    device = next(self.forecaster.parameters()).device
-                    spatial_embeddings = []
-                    for g in self._graph_history:
-                        g = g.to(device)
-                        embed = self.forecaster.encode_graph(
-                            g.x, g.edge_index, g.edge_attr
-                        )
-                        spatial_embeddings.append(embed)
-                    sequence = torch.stack(spatial_embeddings).unsqueeze(0)  # [1, T, D]
+                    # Forward through GRU, extract last hidden state
+                    sequence = torch.stack(self._embed_history).unsqueeze(0)  # [1, T, D]
                     gru_out, _ = self.forecaster.gru(sequence)               # [1, T, H]
                     forecast_embed = gru_out[0, -1, :].cpu().numpy()         # [gru_hidden]
             else:
@@ -345,8 +348,8 @@ class DatacenterEnv(gym.Env):
         # Reset tracking
         self.current_step = 0
         self.previous_action = np.zeros(5, dtype=np.float32)
+        self._embed_history = []
         self.episode_metrics = []
-        self._graph_history = []  # Clear forecaster sliding window
         
         # Compute baseline (no optimization) for this episode
         self.baseline_power = self._estimate_baseline_power(state)
